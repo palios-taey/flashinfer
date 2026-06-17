@@ -6088,12 +6088,10 @@ def _heuristic_func_mm_fp4(
     # Get compute capability to distinguish between SM100 (10.0) and SM103 (10.3)
     major, minor = get_compute_capability(a.device)
     is_sm103 = major == 10 and minor == 3
-    is_sm120 = major == 12 and minor == 0
+    is_sm12x = major == 12 and minor in (0, 1)
 
-    # SM120 + CUDA 13: prefer b12x. SM121 (GB10) is intentionally excluded -- b12x
-    # is supported there as an explicit backend, but cutlass/cudnn are faster in
-    # most cases, so `auto` keeps using them.
-    if is_sm120 and use_nvfp4 and cuda_major >= 13:
+    # SM12x + CUDA 13: prefer b12x when available.
+    if is_sm12x and use_nvfp4 and cuda_major >= 13:
         return [c for c in ("b12x", "cutlass", "cudnn") if c in suitable_backends]
 
     # If cuda version is 13 or greater and cudnn version is 9.15 or greater:
@@ -6278,7 +6276,7 @@ def mm_fp4(
         Whether to use 8x4 scale factor layout or 128x4 scale factor layout, defaults to False.
 
     backend: Literal["cudnn", "trtllm", "cutlass", "cute-dsl", "b12x", "auto"]
-        Backend to use, defaults to ``"auto"``. On SM120, ``"auto"`` prefers
+        Backend to use, defaults to ``"auto"``. On SM120/SM121, ``"auto"`` prefers
         ``"b12x"`` (NVFP4 only), then ``"cutlass"``, then ``"cudnn"``. On other
         architectures, ``"auto"`` selects between ``"cudnn"`` and ``"cutlass"``
         based on the current CUDA and cuDNN versions. The ``"trtllm"`` and
